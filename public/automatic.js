@@ -26,6 +26,7 @@
   }
   const button = (label, action, attr='') => '<button class="primary" data-op="'+action+'" '+attr+'>'+label+'</button>'
   if (code === 'new') {
+    tvSet({kind:'jeopardy-board',automatic:true,categories:['I','II','III','IV','V'],title:'Bible Jeopardy',names:[],scores:[],used:[]})
     const last = sessionStorage.autoLast
     root.innerHTML = '<span class="pill">AUTOMATIC HOST</span><h1 class="game-title">Choose a board</h1><div class="auto-buttons">' +
       Array.from({length:10}, (_,i)=>button('Board '+(i+1)+(i===9?' · Dec 28 – Jan 3':''),'create','data-board="'+i+'"')).join('')+
@@ -45,6 +46,23 @@
   }
   if (!/^[A-Z2-9]{6}$/.test(code)) return error('Invalid game link.')
   const path = '/'+code
+  // Prefer enhanced English voices, including voices loaded asynchronously by Chrome.
+  function voices() {
+    const rank = v => (/natural|neural|premium|enhanced|online/i.test(v.name)?10:
+      /google|samantha|ava|serena/i.test(v.name)?5:0) + (v.lang==='en-US'?2:0) + Number(!!v.default)
+    return (window.speechSynthesis?.getVoices() || []).filter(v=>/^en([-_]|$)/i.test(v.lang))
+      .sort((a,b)=>rank(b)-rank(a))
+  }
+  function voiceOptions() {
+    const select=root.querySelector('#voice')
+    if (!select) return
+    const list=voices()
+    select.replaceChildren(new Option('Automatic'+(list.length?' · '+list[0].name:''),''),
+      ...list.map(v=>new Option(v.name+' · '+v.lang,v.voiceURI)))
+    select.value=list.some(v=>v.voiceURI===localStorage.gatherVoice)?localStorage.gatherVoice:''
+    select.onchange=()=>{ localStorage.gatherVoice=select.value }
+  }
+  window.speechSynthesis?.addEventListener('voiceschanged',voiceOptions)
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition
   function speak(text, done) {
     const synth = window.speechSynthesis
@@ -59,7 +77,11 @@
     if (!synth || !window.SpeechSynthesisUtterance) return failed()
     synth.cancel()
     const message = new SpeechSynthesisUtterance(text)
-    message.lang='en-US'
+    const list=voices()
+    const voice=list.find(v=>v.voiceURI===localStorage.gatherVoice) || list[0]
+    if (voice) message.voice=voice
+    message.lang=voice?.lang || 'en-US'
+    message.rate=0.94
     message.onend=done || null
     message.onerror=failed
     synth.speak(message)
@@ -86,6 +108,7 @@
   }
   const name = i => e(state.teams[i]?.name || '')
   function render(s) {
+    document.body.classList.toggle('auto-playing',s.phase!=='lobby')
     const {phase,teams,me,host,turn,cell,attempts,paused,speaker}=s
     const own = me>=0
     const picking = phase==='pick'
@@ -98,6 +121,7 @@
     let html = '<span class="pill">BOARD '+(s.board+1)+' · '+code+(own?' · '+name(me):'')+'</span>'+
       '<h2>'+(paused?'Paused · ':'')+status[phase]+' <small id="autoTime"></small></h2>'
     if (host && phase==='lobby') html+='<div id="autoQR"></div><p>Scan to join · One phone per team</p>'+button('Start game','start',teams.length<2?'disabled':'')
+    if (host && phase==='lobby' && window.speechSynthesis) html+='<div class="auto-buttons"><select aria-label="Narrator voice" id="voice"></select>'+button('Preview voice','preview')+'</div>'
     if (join) html+='<form><input required maxlength="24" aria-label="Team name" placeholder="Team name"><button class="primary">Join</button></form>'
     if (cell!==null) {
       html+='<strong>'+e(s.categories[Math.floor(cell/5)])+' · '+(cell%5+1)*100+'</strong><h2>'+e(s.question)+'</h2>'
@@ -110,10 +134,11 @@
     html+='<div class="auto-buttons">'+teams.map((t,i)=>'<strong class="pill">'+(i===turn?'★ ':'')+name(i)+' · '+t.score+'</strong>').join('')+'</div>'
     if (picking) html+='<div class="auto-board">'+s.categories.map((cat,i)=>'<div><strong>'+e(cat)+'</strong>'+Array.from({length:5},(_,j)=>{
       const n=i*5+j, used=s.used.includes(n)
-      return button(used?'—':(j+1)*100,'pick','data-cell="'+n+'" '+(used||me!==turn||paused?'disabled':''))
+      return button(used?'—':(j+1)*100,'pick',(used?'style="visibility:hidden" ':'')+'data-cell="'+n+'" '+(used||me!==turn||paused?'disabled':''))
     }).join('')+'</div>').join('')+'</div>'
     if (host && phase!=='lobby') {
       html+='<details '+(root.querySelector('details[open]')?'open':'')+'><summary>Manual Override</summary><div class="auto-buttons">'
+      html+=button('TV / Cast','cast')
       if (phase!=='done') html+=button(paused?'Resume':'Pause','pause')
       html+='<select aria-label="Team">'+teams.map((t,i)=>'<option value="'+i+'">'+name(i)+'</option>').join('')+'</select>'+button('Adjust score','score')
       if (phase!=='done') html+=button('Give control','turn')
@@ -127,13 +152,28 @@
     const focus=document.activeElement===root.querySelector('input')
     recognition?.abort()
     root.innerHTML=html
-    if (selected && root.querySelector('select')) root.querySelector('select').value=selected
+    if (selected && !root.querySelector("#voice") && root.querySelector('select')) root.querySelector('select').value=selected
     if (root.querySelector('input')) {
       root.querySelector('input').value=draft
       if (focus) root.querySelector('input').focus()
     }
     if (host && phase==='lobby') buzzQR('#autoQR',location.href)
     if (!host) return
+    voiceOptions()
+    // Only mirror public game information. The TV has its own read-only session.
+    const display={
+      kind:cell===null?'jeopardy-board':'jeopardy-clue', automatic:true,
+      names:teams.map(t=>t.name), scores:teams.map(t=>t.score), active:turn??8,
+      categories:s.categories, used:s.used.map(n=>Math.floor(n/5)+'-'+n%5),
+      title:phase==='done'?final:paused?'Paused':''
+    }
+    if (cell!==null) {
+      Object.assign(display,{category:s.categories[Math.floor(cell/5)],points:(cell%5+1)*100,
+        question:s.question,revealed:!!s.solution,buzzOpen:phase==='buzz'&&!paused,
+        buzzWinner:phase==='answer'&&!paused?teams[speaker].name:''})
+      if (s.solution) [display.answer,display.reference]=s.solution
+    }
+    tvSet(display)
     if (paused || phase!=='read') {
       if (reading!=null) window.speechSynthesis?.cancel()
       clearTimeout(fallback)
@@ -155,6 +195,8 @@
     const b=event.target.closest('[data-op]')
     if (!b) return
     const {op,cell,id}=b.dataset
+    if (op==='cast') return tvSetup()
+    if (op==='preview') return speak('Welcome to Bible Jeopardy! Choose a category, and let’s play.')
     if (op==='speech') {
       try {
         recognition=new Speech()

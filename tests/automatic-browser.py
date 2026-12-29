@@ -13,6 +13,16 @@ with sync_playwright() as pw:
  h.get_by_text('Automatic Host',exact=True).click()
  h.get_by_text('Board 1',exact=True).click()
  h.wait_for_selector('#autoQR svg')
+ h.click('.tv-setup-button')
+ h.click('#connect-tv')
+ h.wait_for_selector('.tv-link')
+ tv=page(1440)
+ tv.goto(h.locator('.tv-link').get_attribute('href'))
+ tv.wait_for_selector('.auto-tv')
+ assert tv.locator('.auto-tv .tile').count()==25
+ assert tv.locator('.auto-tv .tile').first.inner_text()=='100'
+ assert not tv.locator('.audience-launch,button:visible').count()
+ h.keyboard.press('Escape')
  phones=[page(375),page(390)]
  for i,p in enumerate(phones):
   p.goto(h.url)
@@ -23,14 +33,21 @@ with sync_playwright() as pw:
  h.wait_for_selector('.auto-board')
  for p in phones:p.wait_for_selector('.auto-board')
  q=next(p for p in phones if p.locator('[data-cell="0"]').is_enabled())
+ tv.wait_for_selector('.auto-tv .active')
+ assert tv.locator('.tile').last.bounding_box()['y'] < 850
  q.click('[data-cell="0"]')
  h.wait_for_selector('[data-op=ready], #auto h2:has-text("Buzz now")')
  if h.locator('[data-op=ready]').count():h.click('[data-op=ready]')
+ tv.wait_for_selector('.audience-clue h1')
+ assert 'light' in tv.locator('.audience-clue h1').text_content()
+ assert not tv.locator('.audience-reveal').count()
  phones[0].click('#autoBuzz')
  phones[0].fill('input','What is daytime?')
  phones[0].click('form button')
  h.wait_for_selector('#auto a')
  print(h.locator('#auto').inner_text())
+ tv.wait_for_selector('.audience-reveal')
+ assert tv.locator('.audience-reveal strong').text_content()=="Day"
  phones[0].reload()
  phones[0].wait_for_selector('#auto a')
  assert '100' in phones[0].locator('.auto-buttons').inner_text()
