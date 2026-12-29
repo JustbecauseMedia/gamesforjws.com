@@ -1,0 +1,4 @@
+Options -Indexes
+<FilesMatch "^(data|rooms|buzzers|say|screens|common)\.php$">
+  Require all denied
+</FilesMatch>
