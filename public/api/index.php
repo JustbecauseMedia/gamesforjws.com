@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/common.php';
+require __DIR__.'/automatic.php';
 require __DIR__.'/rooms.php';
 require __DIR__.'/screens.php';
 require __DIR__.'/buzzers.php';
@@ -12,7 +13,7 @@ try {
     $method=$_SERVER['REQUEST_METHOD']??'GET'; if(!in_array($method,['GET','POST'],true))fail('Method not allowed.',405);
     $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);$parts=explode('/',trim($path,'/'));
     $kind=$parts[1]??''; $code=strtoupper($parts[2]??'');$action=$parts[3]??'';
-    if(count($parts)>4||!in_array($kind,['rooms','screens','buzzers','say'],true))fail('Not found.',404);
+    if(count($parts)>4||!in_array($kind,['rooms','screens','buzzers','say','automatic'],true))fail('Not found.',404);
     $data=require __DIR__.'/data.php';
     $token=$_SERVER['HTTP_AUTHORIZATION']??$_SERVER['REDIRECT_HTTP_AUTHORIZATION']??'';
     $token=preg_match('/^Bearer ([a-f0-9-]{36})$/D',$token,$m)?$m[1]:null;
@@ -29,6 +30,7 @@ try {
     if($kind==='say'&&$code==='PACKS'&&$method==='GET')$result=jsonResult($data['sayPacks']);
     else $result=store($kind,function(array &$rows)use($kind,$method,$code,$action,$token,$body,$data,$parts){
         return match($kind){
+          'automatic'=>automatic($rows,$method,$code,$action,$token,$body),
           'rooms'=>rooms($rows,$method,$code,$action,$token,$body,$data['questions']),
           'screens'=>screens($rows,$method,$parts[2]??'',$action,$token,$body),
           'buzzers'=>buzzers($rows,$method,$code,$action,$token,$body,$data['bibleData']),

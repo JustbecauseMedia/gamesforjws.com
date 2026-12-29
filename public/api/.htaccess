@@ -1,4 +1,4 @@
 Options -Indexes
-<FilesMatch "^(data|rooms|buzzers|say|screens|common)\.php$">
+<FilesMatch "^(data|automatic|bank|weekly|rooms|buzzers|say|screens|common)\.php$">
   Require all denied
 </FilesMatch>
