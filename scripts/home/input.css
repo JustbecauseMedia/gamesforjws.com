@@ -1,0 +1,13 @@
+/* Build from the repo root with
+   npx tailwindcss@3.4.17 -c scripts/home/tailwind.config.cjs -i scripts/home/input.css -o public/home.css --minify */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+[hidden]{display:none!important}
+@media(max-width:520px){
+  #games,header>div,#top>section>div.max-w-6xl{padding-left:16px;padding-right:16px}
+  .game-card>div{padding:16px}
+  .grid-cols-4{gap:4px}
+  .grid-cols-4 .uppercase{font-size:clamp(8px,2.4vw,12px);letter-spacing:0;padding-inline:0}
+  .bg-jeopardy-blue.p-gutter-md{padding:8px}
+}
