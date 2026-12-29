@@ -138,7 +138,10 @@ function automatic(array &$rows,string $method,string $c,string $op,?string $tok
     if ($g['cell']!==null) {
         $q=$board[$g['cell']];
         $v['question']=$q['question'];
-        if ($g['phase']==='reveal') $v['solution']=[$q['answers'][0],$q['reference'],$q['url']];
+        if ($q['hint']!=='') $v['citation']=$q['hint'];
+        if ($g['phase']==='reveal') {
+            $v['solution']=[$q['answers'][0],$q['reference'],$q['url'],$q['excerpt']];
+        }
     }
     return jsonResult($v);
 }

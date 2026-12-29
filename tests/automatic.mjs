@@ -15,8 +15,9 @@ async function act(...args){
 }
 const {code,token:h}=await send(null,'',{board:0})
 path='/'+code
-const t=await Promise.all(['A','B','C'].map(async name=>(await send(null,'join',{name})).token))
+const tokens=await Promise.all(['A','B','C'].map(async name=>(await send(null,'join',{name})).token))
 await act(h,null)
+const t=v.teams.map(team=>tokens[["A","B","C"].indexOf(team.name)])
 await act(h,'start')
 const other=t[(v.turn+1)%3]
 assert.equal((await send(other,'pick',{cell:0})).status,409)

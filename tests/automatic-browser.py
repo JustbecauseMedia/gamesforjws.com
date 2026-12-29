@@ -52,4 +52,12 @@ with sync_playwright() as pw:
  phones[0].wait_for_selector('#auto a')
  assert '100' in phones[0].locator('.auto-buttons').inner_text()
  assert phones[0].evaluate('document.documentElement.scrollWidth<=innerWidth')
+ for screen in [phones[0],h,tv]:
+  screen.click('.source-open')
+  assert 'God called the light Day' in screen.locator('.passage-reader blockquote').text_content()
+  assert screen.locator('.passage-reader a').get_attribute('href').endswith('#v=1:1:5')
+ tv.wait_for_selector('.auto-tv')
+ for screen in [phones[0],h,tv]:
+  assert screen.locator('.passage-reader').is_visible()
+  screen.click('.passage-reader button')
  b.close()

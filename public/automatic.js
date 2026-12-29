@@ -124,8 +124,8 @@
     if (host && phase==='lobby' && window.speechSynthesis) html+='<div class="auto-buttons"><select aria-label="Narrator voice" id="voice"></select>'+button('Preview voice','preview')+'</div>'
     if (join) html+='<form><input required maxlength="24" aria-label="Team name" placeholder="Team name"><button class="primary">Join</button></form>'
     if (cell!==null) {
-      html+='<strong>'+e(s.categories[Math.floor(cell/5)])+' · '+(cell%5+1)*100+'</strong><h2>'+e(s.question)+'</h2>'
-      if (s.solution) html+='<h2>'+e(s.solution[0])+'</h2><a target="_blank" rel="noopener" href="'+e(s.solution[2])+'">'+e(s.solution[1])+' ↗</a>'
+      html+='<strong>'+e(s.categories[Math.floor(cell/5)])+' · '+(cell%5+1)*100+(s.citation?' · '+e(s.citation):'')+'</strong><h2>'+e(s.question)+'</h2>'
+      if (s.solution) html+='<h2>'+e(s.solution[0])+'</h2>'+sourceControl(...s.solution.slice(1))
       if (!paused && phase==='buzz' && own && !attempts[me]) html+=button('BUZZ','buzz','id="autoBuzz"')
       if (!paused && phase==='answer' && me===speaker) html+='<form><input required maxlength="160" aria-label="Answer" placeholder="Your answer" autocomplete="off"><button class="primary">Submit</button></form>'+(Speech?button('Speak answer','speech'):'')
       if (host && phase==='read' && !paused) html+='<p><button class="secondary" data-op="ready">Finished reading · Open buzzers</button></p>'
@@ -169,9 +169,9 @@
     }
     if (cell!==null) {
       Object.assign(display,{category:s.categories[Math.floor(cell/5)],points:(cell%5+1)*100,
-        question:s.question,revealed:!!s.solution,buzzOpen:phase==='buzz'&&!paused,
+        question:s.question,citation:s.citation,revealed:!!s.solution,buzzOpen:phase==='buzz'&&!paused,
         buzzWinner:phase==='answer'&&!paused?teams[speaker].name:''})
-      if (s.solution) [display.answer,display.reference]=s.solution
+      if (s.solution) [display.answer,display.reference,display.sourceUrl,display.excerpt]=s.solution
     }
     tvSet(display)
     if (paused || phase!=='read') {

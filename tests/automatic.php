@@ -1,8 +1,11 @@
 <?php
 require __DIR__.'/../public/api/common.php';
 require __DIR__.'/../public/api/automatic.php';
+require __DIR__.'/../public/api/screens.php';
 function check($ok,$message) { if (!$ok) throw new Exception($message); }
 $boards=require __DIR__.'/../public/api/bank.php';
+check(str_contains($boards[1][6]['question'],'Elijah') && $boards[1][6]['hint']==='1 Kings 18:19–20','Carmel context');
+check(str_contains($boards[1][24]['question'],'New Jerusalem') && $boards[1][24]['hint']==='Revelation 21:19','wall context');
 $questions=[];
 $starts=[];
 check(count($boards)===10,'boards');
@@ -29,10 +32,19 @@ foreach ($boards as $n=>$board) {
         check(!accepts($q['answers'],'not '.$q['answers'][0]),'keyword');
         $v=$call($keys[$v['turn']],'pick',['cell'=>$i]);
         check($v['question']===$q['question'] && !isset($v['solution']),'privacy');
+        check(($v['citation']??'')===$q['hint'] && !isset($v['excerpt']) && !isset($v['url']),'citation privacy');
+        foreach ($q['answers'] as $a) {
+            check(!preg_match('/\b'.preg_quote($a,'/').'\b/iu',$q['question'].' '.$q['category'].' '.$q['hint']),'spoiler: '.$a);
+        }
+        $screen=['kind'=>'jeopardy-clue','automatic'=>true,'sourceUrl'=>$q['url'],'excerpt'=>$q['excerpt']];
+        check(!isset(cleanScreen($screen)['excerpt']),'TV privacy');
         $call($h['token'],'ready');
         $call($keys[0],'buzz');
         $v=$call($keys[0],'answer',['reply'=>$q['answers'][0]]);
         check($v['solution'][0]===$q['answers'][0] && $v['turn']===0,'reveal');
+        check($q['excerpt']!=='' && $v['solution']===[$q['answers'][0],$q['reference'],$q['url'],$q['excerpt']],'source');
+        $tv=cleanScreen($screen+['revealed'=>true]);
+        check($tv['sourceUrl']===$q['url'] && $tv['excerpt']===$q['excerpt'],'TV source');
         $g['until']=1;
         $v=automatic($rows,'GET',$c,'',null,[])[1];
     }

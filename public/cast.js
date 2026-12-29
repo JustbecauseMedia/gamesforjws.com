@@ -21,8 +21,30 @@ function tvQR(){const el=document.querySelector('#tv-link-qr');if(!el||!tvSessio
 async function tvConnect(){const b=document.querySelector('#connect-tv');b.disabled=true;b.textContent='Connecting…';try{tvSession=await request('/api/screens',{state:tvState});rememberTV();document.querySelector('#tv-connect-area').innerHTML=tvConnectionHTML();tvQR()}catch(err){b.disabled=false;b.textContent='Try connecting again';let msg=document.createElement('p');msg.className='error';msg.textContent=err.message;document.querySelector('#tv-connect-area').append(msg)}}
 async function tvCopy(){try{await navigator.clipboard.writeText(tvURL());tvHostStatus('TV link copied.')}catch{tvHostStatus('Use the Open TV screen link above.')}}
 async function tvDisconnect(){if(!tvSession)return;try{await request('/api/screens/'+tvSession.id+'/close',{},tvSession.host);tvSession=null;tvPending=null;rememberTV();tvSetup()}catch(err){tvHostStatus(err.message)}}
+// Keep a local copy open while the board advances on other devices.
+function sourceControl(reference,url,excerpt) {
+  const label=e(reference)
+  if (!url.startsWith('https://wol.jw.org/en/wol/')) return label
+  if (!excerpt) return '<a target="_blank" rel="noopener" href="'+e(url)+'">'+label+' ↗</a>'
+  return '<div class="source-line"><span>'+label+'</span><a class="source-open" href="'+e(url)+'" data-ref="'+label+'" data-passage="'+e(excerpt)+'">View source</a></div>'
+}
+document.addEventListener('click',event=>{
+  const link=event.target.closest('a.source-open')
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return
+  event.preventDefault()
+  const reader=document.createElement('dialog')
+  reader.className='passage-reader'
+  reader.setAttribute('aria-labelledby','passage-title')
+  reader.innerHTML='<form method="dialog"><button autofocus>Close</button></form><div id="passage-title"></div><blockquote></blockquote><a target="_blank" rel="noopener">Read on Watchtower Online Library ↗</a>'
+  reader.querySelector('#passage-title').textContent=link.dataset.ref
+  reader.querySelector('blockquote').textContent=link.dataset.passage
+  reader.querySelector('a').href=link.href
+  document.body.append(reader)
+  reader.onclose=()=>reader.remove()
+  reader.showModal()
+})
 function audienceHTML(s){if(s.kind==='jeopardy-board'){return `<section class="audience-jeopardy ${s.automatic?'auto-tv':''}">${s.automatic?(s.title?'<h1>'+e(s.title)+'</h1>':''):'<h1>Bible Jeopardy!</h1>'}<div class="audience-scores">${s.names.map((n,i)=>`<span class="${i===s.active?'active':''}">${e(n)} <strong>${(s.scores[i]||0).toLocaleString()}</strong></span>`).join('')}</div><div class="board">${s.categories.map(c=>`<div class="category">${e(c)}</div>`).join('')}${[0,1,2,3,4].map(r=>s.categories.map((c,i)=>`<div class="tile ${s.used.includes(i+'-'+r)?'played':''}">${s.used.includes(i+'-'+r)?'':(r+1)*(s.automatic?100:400)}</div>`).join('')).join('')}</div></section>`}
-if(s.kind==='jeopardy-clue')return `<section class="audience-clue"><div class="audience-kicker">${e(s.category)} · ${s.points} POINTS</div><h1>${e(s.question)}</h1>${s.revealed?`<div class="audience-reveal"><strong>${e(s.answer)}</strong><p>${e(s.reference)}</p></div>`:''}</section>`;
+if(s.kind==='jeopardy-clue')return `<section class="audience-clue"><div class="audience-kicker">${e(s.category)} · ${s.points} POINTS${s.citation?' · '+e(s.citation):''}</div><h1>${e(s.question)}</h1>${s.revealed?`<div class="audience-reveal"><strong>${e(s.answer)}</strong>${s.sourceUrl?sourceControl(s.reference,s.sourceUrl,s.excerpt):'<p>'+e(s.reference)+'</p>'}</div>`:''}</section>`;
 if(s.kind==='duo')return `<section class="audience-prompt"><div class="audience-kicker">TAKE THE STAND · QUESTION ${s.round} OF 6</div><p>${e(s.subtitle)}</p><h1>${e(s.question)}</h1>${s.revealed?`<div class="audience-duo-answers"><div><span>${e(s.guesser)} guessed</span><strong>${e(s.guess)}</strong></div><div><span>${e(s.target)} answered</span><strong>${e(s.answer)}</strong></div></div><p class="audience-followup">${e(s.target)}, what makes this meaningful to you?</p>`:`<p class="audience-followup">How well does ${e(s.guesser)} know ${e(s.target)}?</p><span class="audience-wait">The volunteers are preparing their answers.</span>`}</section>`;
 if(s.kind==='congregation'){const a=s.answers[0];if(s.phase==='lobby')return `<section class="audience-prompt"><div class="audience-kicker">WHO SAID THAT?</div><h1>Everyone has a story.<br>Let’s hear yours.</h1><div class="audience-join"><div id="audience-qr"></div><div><span>Scan to join, or use room code</span><strong>${e(s.code)}</strong><p>${s.count} / 30 people joined</p></div></div></section>`;if(s.phase==='done')return `<section class="audience-prompt"><div class="audience-kicker">WHO SAID THAT?</div><h1>A little closer.</h1><p>Thanks for sharing your stories.</p></section>`;return `<section class="audience-prompt"><div class="audience-kicker">WHO SAID THAT? · QUESTION ${s.round+1} OF 6</div><h1>${e(s.question)}</h1>${s.phase==='answer'?`<p class="audience-followup">Answer on your phone. Passing is always welcome.</p><div class="audience-count">${s.submitted} / ${s.count} answers received</div>`:a?`<blockquote>“${e(a.answer)}”</blockquote>${a.name?`<div class="audience-name">${e(a.name)}</div>${a.why?`<p class="audience-why">${e(a.why)}</p>`:''}<p class="audience-followup">Would you like to tell us a little more about why you chose that?</p>`:'<p class="audience-followup">Who do you think said that?</p>'}`:'<p>Waiting for the host to choose an answer.</p>'}</section>`}
 return `<section class="audience-prompt"><div class="audience-kicker">GATHER GAME NIGHT</div><h1>${e(s.title)}</h1><p>${e(s.subtitle)}</p></section>`}

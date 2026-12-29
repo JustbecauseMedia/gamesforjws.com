@@ -48,3 +48,14 @@
  .auto-board strong{background:none;box-shadow:none;border:none;font-size:14px}
  #auto .auto-board button{font-size:5vw;min-height:44px}
 }
+
+.source-line{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.6em 1em;margin:.6em auto;font:600 clamp(16px,1.5vw,26px)/1.35 'DM Sans',sans-serif;color:#fff;text-transform:none}
+.source-line a.source-open,#auto .source-line a{color:#ffdf83;text-underline-offset:4px}
+body.jeopardy dialog.passage-reader{width:min(92vw,720px);padding:clamp(18px,4vw,38px);border:1px solid #555ea1;border-radius:16px;text-align:left;background:#101841;color:white;max-height:85dvh;overflow:auto}
+.passage-reader::backdrop{background:#020418c9}
+.passage-reader form{float:right;margin:0 0 12px 14px}
+.passage-reader button{background:#ffda70;color:#101841;border:none;border-radius:8px;padding:9px 16px;font-weight:bold}
+#passage-title{font-size:clamp(18px,2vw,26px);font-weight:bold;color:#ffda70}
+.passage-reader blockquote{clear:both;margin:24px 0;font:clamp(19px,2.2vw,28px)/1.5 Georgia,serif}
+.passage-reader a{color:#c2d6ff;text-underline-offset:4px}
+.audience-clue:has(.source-line) h1{font-size:clamp(22px,4.8vmin,64px);margin:2vh 0}

@@ -6,7 +6,13 @@ function cleanScreen($s): array {
  if(str_starts_with($kind,'jeopardy')){
  $out['automatic']=($s['automatic']??false)===true;
  $out['names']=array_map(fn($n)=>strvalmax($n,32,false),array_slice(arr($s['names']??null),0,8));$out['scores']=array_map(fn($n)=>is_int($n)||is_float($n)?$n:0,array_slice(arr($s['scores']??null),0,8));$out['active']=max(0,min(7,integer($s['active']??0)??0));$out['buzzOpen']=($s['buzzOpen']??false)===true;$copy($out,$s,['buzzWinner'=>32]);$out['categories']=array_map(fn($n)=>strvalmax($n,60,false),array_slice(arr($s['categories']??null),0,6));$out['used']=array_slice(values(arr($s['used']??null),fn($v)=>is_string($v)&&preg_match('/^\d-\d$/D',$v)),0,30);
- if($kind==='jeopardy-clue'){$copy($out,$s,['question'=>500,'category'=>60]);$out['points']=integer($s['points']??0)??0;$out['revealed']=($s['revealed']??false)===true;if($out['revealed'])$copy($out,$s,['answer'=>500,'reference'=>150]);}}
+ if($kind==='jeopardy-clue'){$copy($out,$s,['question'=>500,'category'=>60,'citation'=>80]);$out['points']=integer($s['points']??0)??0;$out['revealed']=($s['revealed']??false)===true;if($out['revealed']){
+     $copy($out,$s,['answer'=>500,'reference'=>150]);
+     if($out['automatic'] && preg_match('~^https://wol[.]jw[.]org/en/wol/[bd]/r1/lp-e/[a-z0-9/]+#[vh]=[0-9:]+$~D',strvalmax($s['sourceUrl']??null,220))) {
+         $copy($out,$s,['sourceUrl'=>220,'excerpt'=>800]);
+     }
+ }}}
+
  if($kind==='duo'){$copy($out,$s,['question'=>500,'target'=>32,'guesser'=>32]);$out['round']=integer($s['round']??1)??1;$out['revealed']=($s['revealed']??false)===true;if($out['revealed'])$copy($out,$s,['answer'=>300,'guess'=>300]);}
  if($kind==='congregation'){$out['phase']=has(['lobby','answer','guess','reveal','done'],$s['phase']??null)?$s['phase']:'lobby';$copy($out,$s,['question'=>500]);$out['code']=is_string($s['code']??null)&&preg_match('/^[A-Z2-9]{6}$/D',$s['code'])?$s['code']:'';foreach(['count','submitted'] as $k)$out[$k]=min(30,max(0,integer($s[$k]??0)??0));$out['round']=integer($s['round']??0)??0;$out['answers']=[];if(has(['guess','reveal','done'],$out['phase']))foreach(array_slice(arr($s['answers']??null),0,30)as $a){if(!is_array($a))continue;$v=['answer'=>strvalmax($a['answer']??null,300,false)];if(!empty($a['name']))$v+=['name'=>strvalmax($a['name'],32,false),'why'=>strvalmax($a['why']??null,500,false)];$out['answers'][]=$v;}}
  return $out;
