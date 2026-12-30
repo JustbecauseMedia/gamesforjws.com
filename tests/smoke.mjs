@@ -21,6 +21,11 @@ const game=await call('buzzers',{names:['Test A','Test B']},null,201);let bp='bu
 const a=await call(bp+'/join',{team:0}),b=await call(bp+'/join',{team:1});
 let g=await call(bp+'/control',{op:'select',expected:0,c:0,r:0},game.token);
 assert.equal(g.display.answer,undefined);g=await call(bp+'/open',{round:g.round},game.token);
+assert.ok(g.opensAt>g.serverNow);
+const scheduled=await Promise.all([call(bp,undefined,a.token),call(bp,undefined,b.token)]);
+assert.ok(scheduled.every(x=>x.opensAt===g.opensAt));
+await call(bp+'/buzz',{round:g.round},a.token,409);
+await new Promise(r=>setTimeout(r,Math.max(0,g.opensAt-g.serverNow)+100));
 const results=await Promise.all([call(bp+'/buzz',{round:g.round},a.token),call(bp+'/buzz',{round:g.round},b.token)]);
 assert.equal(results.filter(r=>r.accepted).length,1);g=await call(bp,undefined,game.token);
 g=await call(bp+'/control',{op:'reveal',expected:g.gameRevision,clue:'0-0'},game.token);assert.ok(g.display.answer);
@@ -33,3 +38,4 @@ await new Promise(r=>setTimeout(r,3800));s=await call(sy);assert.equal(s.phase,'
 await call(sy+'/vote',{turn:s.turn,answer:s.answers[0].id},audience.token);
 s=await call(sy+'/results',{turn:s.turn},say.token);assert.equal(s.players[0].score,100);await call(sy+'/close',{turn:s.turn},say.token);
 console.log('Passed: homepage, prompt packs, congregation rooms, permissions/answer reveal, TV privacy, competing buzzers, board scoring, and prompt-game voting.');
+

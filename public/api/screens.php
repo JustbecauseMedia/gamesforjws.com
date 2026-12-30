@@ -5,7 +5,7 @@ function cleanScreen($s): array {
  $copy=static function(array &$out,array $s,array $fields):void{foreach($fields as $key=>$max)$out[$key]=strvalmax($s[$key]??null,$max,false);};
  if(str_starts_with($kind,'jeopardy')){
  $out['automatic']=($s['automatic']??false)===true;
- $out['names']=array_map(fn($n)=>strvalmax($n,32,false),array_slice(arr($s['names']??null),0,8));$out['scores']=array_map(fn($n)=>is_int($n)||is_float($n)?$n:0,array_slice(arr($s['scores']??null),0,8));$out['active']=max(0,min(7,integer($s['active']??0)??0));$out['buzzOpen']=($s['buzzOpen']??false)===true;$copy($out,$s,['buzzWinner'=>32]);$out['categories']=array_map(fn($n)=>strvalmax($n,60,false),array_slice(arr($s['categories']??null),0,6));$out['used']=array_slice(values(arr($s['used']??null),fn($v)=>is_string($v)&&preg_match('/^\d-\d$/D',$v)),0,30);
+ $out['names']=array_map(fn($n)=>strvalmax($n,32,false),array_slice(arr($s['names']??null),0,8));$out['scores']=array_map(fn($n)=>is_int($n)||is_float($n)?$n:0,array_slice(arr($s['scores']??null),0,8));$out['active']=max(0,min(7,integer($s['active']??0)??0));$out['buzzOpen']=($s['buzzOpen']??false)===true;$out['opensAt']=$out['buzzOpen']?max(0,integer($s['opensAt']??null)??0):0;$copy($out,$s,['buzzWinner'=>32]);$out['categories']=array_map(fn($n)=>strvalmax($n,60,false),array_slice(arr($s['categories']??null),0,6));$out['used']=array_slice(values(arr($s['used']??null),fn($v)=>is_string($v)&&preg_match('/^\d-\d$/D',$v)),0,30);
  if($kind==='jeopardy-clue'){$copy($out,$s,['question'=>500,'category'=>60,'citation'=>80]);$out['points']=integer($s['points']??0)??0;$out['revealed']=($s['revealed']??false)===true;if($out['revealed']){
      $copy($out,$s,['answer'=>500,'reference'=>150]);
      if($out['automatic'] && preg_match('~^https://wol[.]jw[.]org/en/wol/[bd]/r1/lp-e/[a-z0-9/]+#[vh]=[0-9:]+$~D',strvalmax($s['sourceUrl']??null,220))) {
@@ -25,3 +25,4 @@ function screens(array &$rows,string $method,string $id,string $action,?string $
  if($action==='close'){unset($rows[$id]);return jsonResult(['closed'=>true]);}if($action!=='')fail('Not found.',404);
  $r['state']=cleanScreen($b['state']??null);$r['revision']++;$r['updated']=ms();$rows[$id]=$r;return jsonResult(['ok'=>true]);
 }
+

@@ -37,6 +37,7 @@ try {
           'say'=>say($rows,$method,$code,$action,$token,$body,$data['sayPacks'])
         };
     });
-    [$status,$value]=$result;http_response_code($status);echo json_encode($value,JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE);
+    [$status,$value]=$result;$value['serverNow']=ms();http_response_code($status);echo json_encode($value,JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE);
 } catch(ApiError $e){http_response_code($e->getCode());echo json_encode(['error'=>$e->getMessage()]);}
 catch(Throwable $e){error_log('Games For JWs API: '.$e->getMessage());http_response_code(500);echo '{"error":"Something went wrong. Please try again."}';}
+

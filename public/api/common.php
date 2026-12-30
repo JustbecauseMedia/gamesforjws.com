@@ -3,6 +3,7 @@ declare(strict_types=1);
 class ApiError extends RuntimeException {}
 function fail(string $message, int $status=400): never { throw new ApiError($message,$status); }
 function ms(): int { return (int)floor(microtime(true)*1000); }
+const BUZZ_LEAD_MS = 3000;
 function uuid(): string { $b=random_bytes(16); $b[6]=chr((ord($b[6])&15)|64); $b[8]=chr((ord($b[8])&63)|128); return vsprintf('%s%s-%s-%s-%s-%s%s%s',str_split(bin2hex($b),4)); }
 function code(int $n): string { $alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; $s=''; for($i=0;$i<$n;$i++)$s.=$alphabet[random_int(0,strlen($alphabet)-1)]; return $s; }
 function strvalmax($v,int $max=500,bool $trim=true): string { if(!is_string($v))return ''; if($trim)$v=trim($v); return function_exists('mb_substr')?mb_substr($v,0,$max,'UTF-8'):substr($v,0,$max); }
@@ -34,3 +35,4 @@ function store(string $kind,callable $run): array {
         return $result;
     } finally {flock($lock,LOCK_UN);fclose($lock);}
 }
+

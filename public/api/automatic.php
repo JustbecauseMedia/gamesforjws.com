@@ -17,9 +17,31 @@ function accepts(array $answers, string $reply): bool {
     return false;
 }
 
+// Mix the same point tier across nine sets of boards instead of following a
+// single Bible account in sequence. Existing in-progress rooms retain their original layout.
+function autoBoardForGame(array $boards, array $g): array {
+    $n=$g['board'];
+    if (!isset($g['columnOrder'])) return $boards[$n];
+    $labels=['Bible History','Hebrew Scriptures','Prophets & Jesus','Christian Scriptures','Bible & Modern History'];
+    if ($n===9) $labels=['Bible History','Bible Prophecy','This Week’s Midweek Meeting','This Week’s Watchtower Study','Recent JW.org Material'];
+    $cells=[];
+    foreach ($g['columnOrder'] as $col) {
+        for ($row=0;$row<5;$row++) {
+            $source=$n===9?9:($n+2*$row)%9;
+            $q=$boards[$source][$col*5+$row];
+            $q['category']=$labels[$col];
+            $q['hint']=''; // Exact scripture references are available after the reveal.
+            $cells[]=$q;
+        }
+    }
+    return $cells;
+}
+
 function phase(array &$g, string $name, int $seconds=0): void {
     $g['phase']=$name;
-    $g['until']=$seconds ? ms()+1000*$seconds : 0;
+    $now=ms();
+    $g['opensAt']=$name==='buzz'?$now+BUZZ_LEAD_MS:0;
+    $g['until']=$seconds ? $now+1000*$seconds+($name==='buzz'?BUZZ_LEAD_MS:0) : 0;
     $g['rev']++;
 }
 
@@ -58,14 +80,15 @@ function automatic(array &$rows,string $method,string $c,string $op,?string $tok
         $board=integer($b['board']??null);
         if (!isset($boards[$board])) fail('Choose a board.');
         $c=makeCode($rows);
-        $rows[$c]=['host'=>uuid(),'expires'=>ms()+43200000,'teams'=>[],'board'=>$board,
+        $order=range(0,4); shuffle($order);
+        $rows[$c]=['host'=>uuid(),'expires'=>ms()+43200000,'teams'=>[],'board'=>$board,'columnOrder'=>$order,'opensAt'=>0,
             'phase'=>'lobby','rev'=>0,'paused'=>false,'until'=>0,'used'=>[],
             'cell'=>null,'turn'=>null,'speaker'=>null,'attempts'=>[]];
         return jsonResult(['code'=>$c,'token'=>$rows[$c]['host']]);
     }
     getRoom($rows,$c);
     $g=&$rows[$c];
-    $board=$boards[$g['board']];
+    $board=autoBoardForGame($boards,$g);
     $host=ishost($g,$token);
     $me=idx($g['teams'],fn($t)=>$t['token']===$token);
     advanceAuto($g);
@@ -83,7 +106,15 @@ function automatic(array &$rows,string $method,string $c,string $op,?string $tok
         $team=integer($b['team']??null);
         $valid=isset($g['teams'][$team]);
         if ($op==='pause' && $host && !has(['lobby','done'],$p)) {
-            if ($g['paused'] && $g['until']) $g['until']+=ms()-$g['paused'];
+            if ($g['paused'] && $g['until']) {
+                $now=ms();
+                $g['until']+=$now-$g['paused'];
+                if ($p==='buzz') {
+                    $oldOpen=($g['opensAt']??0)+$now-$g['paused'];
+                    $g['opensAt']=$now+BUZZ_LEAD_MS;
+                    $g['until']+=max(0,$g['opensAt']-max($now,$oldOpen));
+                }
+            }
             $g['paused']=$g['paused']?false:ms();
             $g['rev']++;
         } elseif ($host && $op==='score' && $valid && is_int($b['delta']??null) && abs($b['delta'])<=10000) {
@@ -103,7 +134,7 @@ function automatic(array &$rows,string $method,string $c,string $op,?string $tok
             $g['owner']=$me;
             phase($g,'read',60);
         } elseif ($host && $op==='ready' && $p==='read') phase($g,'buzz',15);
-        elseif ($p==='buzz' && $op==='buzz' && $me>=0 && !isset($g['attempts'][$me])) {
+        elseif ($p==='buzz' && $op==='buzz' && $me>=0 && ms()>=($g['opensAt']??0) && !isset($g['attempts'][$me])) {
             $g['speaker']=$me;
             phase($g,'answer',30);
         } elseif ($p==='answer' && $op==='answer' && $me===$g['speaker']) {
@@ -130,7 +161,7 @@ function automatic(array &$rows,string $method,string $c,string $op,?string $tok
             if ($g['paused']) $g['paused']=ms();
         } else fail('Action unavailable.',409);
     }
-    $v=array_intersect_key($g,array_flip(['board','rev','used','phase','cell','turn','speaker','paused','until','attempts']));
+    $v=array_intersect_key($g,array_flip(['board','rev','used','phase','cell','turn','speaker','paused','until','attempts','opensAt']));
     $v['teams']=array_map(fn($t)=>['name'=>$t['name'],'score'=>$t['score']],$g['teams']);
     $v['me']=$me;
     $v['host']=$host;
@@ -145,3 +176,4 @@ function automatic(array &$rows,string $method,string $c,string $op,?string $tok
     }
     return jsonResult($v);
 }
+

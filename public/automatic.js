@@ -13,8 +13,9 @@
   const key = 'gather-auto-' + code
   const token = sessionStorage[key] || localStorage[key]
   const api = '/api/automatic'
-  let state, recognition, reading, fallback
+  let state, recognition, reading, fallback, buzzing=false
   async function request(path, body) {
+    const sent=performance.now()
     const response = await fetch(api + path, {
       method: body ? 'POST' : 'GET',
       headers: {'Content-Type':'application/json', ...(token ? {Authorization:'Bearer '+token} : {})},
@@ -22,6 +23,8 @@
     })
     const result = await response.json()
     if (!response.ok) throw Error(result.error)
+    syncGameClock(result.serverNow,sent)
+    delete result.serverNow
     return result
   }
   const button = (label, action, attr='') => '<button class="primary" data-op="'+action+'" '+attr+'>'+label+'</button>'
@@ -117,7 +120,7 @@
     const winners = teams.filter(t=>t.score===won).map(t=>t.name)
     const final = (winners.length>1?'Tie · ':'Winner · ')+winners.join(' & ')
     const status = {lobby:'Join the game',pick:name(turn)+' chooses',read:'Listen to the clue',
-      buzz:'Buzz now',answer:name(speaker)+' buzzed first',reveal:'Correct answer',done:e(final)}
+      buzz:'<span id="autoBuzzStatus">Get ready…</span>',answer:name(speaker)+' buzzed first',reveal:'Correct answer',done:e(final)}
     let html = '<span class="pill">BOARD '+(s.board+1)+' · '+code+(own?' · '+name(me):'')+'</span>'+
       '<h2>'+(paused?'Paused · ':'')+status[phase]+' <small id="autoTime"></small></h2>'
     if (host && phase==='lobby') html+='<div id="autoQR"></div><p>Scan to join · One phone per team</p>'+button('Start game','start',teams.length<2?'disabled':'')
@@ -126,7 +129,7 @@
     if (cell!==null) {
       html+='<strong>'+e(s.categories[Math.floor(cell/5)])+' · '+(cell%5+1)*100+(s.citation?' · '+e(s.citation):'')+'</strong><h2>'+e(s.question)+'</h2>'
       if (s.solution) html+='<h2>'+e(s.solution[0])+'</h2>'+sourceControl(...s.solution.slice(1))
-      if (!paused && phase==='buzz' && own && !attempts[me]) html+=button('BUZZ','buzz','id="autoBuzz"')
+      if (!paused && phase==='buzz' && own && !attempts[me]) html+=button('GET READY','buzz','id="autoBuzz" disabled')
       if (!paused && phase==='answer' && me===speaker) html+='<form><input required maxlength="160" aria-label="Answer" placeholder="Your answer" autocomplete="off"><button class="primary">Submit</button></form>'+(Speech?button('Speak answer','speech'):'')
       if (host && phase==='read' && !paused) html+='<p><button class="secondary" data-op="ready">Finished reading · Open buzzers</button></p>'
       for (const [id,a] of Object.entries(attempts)) html+='<p>'+name(id)+' · '+e(a.reply||'Time expired')+' · '+(a.right?'Correct +':'Incorrect −')+(cell%5+1)*100+'</p>'
@@ -152,6 +155,7 @@
     const focus=document.activeElement===root.querySelector('input')
     recognition?.abort()
     root.innerHTML=html
+    tick()
     if (selected && !root.querySelector("#voice") && root.querySelector('select')) root.querySelector('select').value=selected
     if (root.querySelector('input')) {
       root.querySelector('input').value=draft
@@ -169,7 +173,7 @@
     }
     if (cell!==null) {
       Object.assign(display,{category:s.categories[Math.floor(cell/5)],points:(cell%5+1)*100,
-        question:s.question,citation:s.citation,revealed:!!s.solution,buzzOpen:phase==='buzz'&&!paused,
+        question:s.question,citation:s.citation,revealed:!!s.solution,buzzOpen:phase==='buzz'&&!paused,opensAt:s.opensAt||0,
         buzzWinner:phase==='answer'&&!paused?teams[speaker].name:''})
       if (s.solution) [display.answer,display.reference,display.sourceUrl,display.excerpt]=s.solution
     }
@@ -193,7 +197,7 @@
   }
   root.onclick = event => {
     const b=event.target.closest('[data-op]')
-    if (!b) return
+    if (!b || b.disabled) return
     const {op,cell,id}=b.dataset
     if (op==='cast') return tvSetup()
     if (op==='preview') return speak('Welcome to Bible Jeopardy! Choose a category, and let’s play.')
@@ -214,15 +218,27 @@
       if (!delta) return
       data.delta=Number(delta)
     }
+    if(op==='buzz'){if(buzzing||gameNow()<(state.opensAt||0)||state.paused)return; buzzing=true;b.disabled=true;update(op,data).finally(()=>{buzzing=false;tick()});return}
     update(op,data)
   }
   async function poll() {
     await update()
-    setTimeout(poll,850)
+    setTimeout(poll,300)
   }
   poll()
-  setInterval(()=>{
+  function tick(){
+    if(!state)return
     const clock=root.querySelector('#autoTime')
-    if (clock && state.until && !state.paused) clock.textContent=Math.max(0,Math.ceil((state.until-Date.now())/1000))+'s'
-  },250)
+    const n=gameBuzzCountdown(state.opensAt||0)
+    const buzz=state.phase==='buzz'&&!state.paused
+    const status=root.querySelector('#autoBuzzStatus'), b=root.querySelector('#autoBuzz')
+    if(status)status.textContent=buzz&&n?'Buzzers open in '+n+'…':state.paused?'Buzzers paused':'Buzz now'
+    if(b){
+      b.textContent=n?'GET READY '+n:'BUZZ'
+      b.disabled=!buzz||n>0||buzzing||Boolean(errorNode.dataset.offline)
+    }
+    if(clock&&state.until&&!state.paused)clock.textContent= buzz&&n?'':Math.max(0,Math.ceil((state.until-gameNow())/1000))+'s'
+  }
+  setInterval(tick,25)
 })()
+

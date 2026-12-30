@@ -15,6 +15,9 @@ foreach ($boards as $n=>$board) {
     [, $h]=automatic($rows,'POST','','',null,['board'=>$n]);
     $c=$h['code'];
     $g=&$rows[$c];
+    $original=$board;
+    $board=autoBoardForGame($boards,$g);
+    check(count(array_unique(array_column($board,'category')))===5,'mixed categories');
     $call=function($key,$action,$payload=[])use(&$rows,$c){
         return automatic($rows,'POST',$c,$action,$key,$payload+['rev'=>$rows[$c]['rev']])[1];
     };
@@ -38,7 +41,13 @@ foreach ($boards as $n=>$board) {
         }
         $screen=['kind'=>'jeopardy-clue','automatic'=>true,'sourceUrl'=>$q['url'],'excerpt'=>$q['excerpt']];
         check(!isset(cleanScreen($screen)['excerpt']),'TV privacy');
-        $call($h['token'],'ready');
+        $ready=$call($h['token'],'ready');
+        check($ready['opensAt']>ms() && $ready['until']-$ready['opensAt']===15000,'scheduled open');
+        $other=automatic($rows,'GET',$c,'',$keys[1],[])[1];
+        check($other['opensAt']===$ready['opensAt'],'shared deadline');
+        try { $call($keys[0],'buzz'); throw new Exception('early buzz accepted'); }
+        catch (ApiError $e) { check($e->getCode()===409,'early buzz blocked'); }
+        $g['opensAt']=ms()-1;
         $call($keys[0],'buzz');
         $v=$call($keys[0],'answer',['reply'=>$q['answers'][0]]);
         check($v['solution'][0]===$q['answers'][0] && $v['turn']===0,'reveal');
@@ -52,3 +61,4 @@ foreach ($boards as $n=>$board) {
     unset($g);
 }
 echo count($questions)." questions passed. Starting teams: ".implode(',',$starts)."\n";
+
