@@ -1,10 +1,25 @@
 <?php
 function sayVisible(array $g): array{return values($g['answers'],fn($a)=>!$a['hidden']);}
+function sayEligibleVoters(array $g): array{
+ $vis=sayVisible($g);
+ return values($g['people'],fn($p)=>has(['player','audience'],$p['role'])&&find($vis,fn($a)=>$a['person']!==$p['id'])!==null);
+}
+function sayEveryoneVoted(array $g): bool{
+ $voted=array_column($g['votes'],'person');
+ foreach(sayEligibleVoters($g) as $p)if(!has($voted,$p['id']))return false;
+ return true;
+}
 function sayDeck(array $p): array{$ids=array_keys($p['prompts']);shuffle($ids);$groups=[];$out=[];foreach($ids as $i){$grp=$p['groups'][$i];if(isset($groups[$grp]))continue;$groups[$grp]=true;$out[]=$i;}return $out;}
 function sayView(array $g,?string $token,array $packs): array{
  $host=ishost($g,$token);$me=person($g['people'],$token);$vis=sayVisible($g);$players=values($g['people'],fn($p)=>$p['role']==='player');$scores=array_map(fn($p)=>array_intersect_key($p,array_flip(['id','name','score'])),$players);usort($scores,fn($a,$b)=>($b['score']<=>$a['score'])?:strcasecmp($a['name'],$b['name']));
  $v=array_intersect_key($g,array_flip(['code','pack','capacity','rounds','round','turn','phase','automatic','deadline','expires']))+['role'=>$host?'host':($me['role']??'viewer'),'packName'=>$packs[$g['pack']]['name'],'prompt'=>$packs[$g['pack']]['prompts'][$g['deck'][$g['cursor']]],'playerCount'=>count($players),'audienceCount'=>count($g['people'])-count($players),'players'=>$scores,'readyHeadline'=>$g['readyHeadline']??'All answers are in!','responded'=>count($g['answers'])+count($g['passed']),'myPassed'=>$me&&has($g['passed'],$me['id']),'submitted'=>count($g['answers']),'visible'=>count($vis),'votesCast'=>count($g['votes']),'myName'=>$me['name']??'','voted'=>$me&&find($g['votes'],fn($a)=>$a['person']===$me['id'])!==null,'answers'=>[]];
- if(($me['role']??'')==='player')$v['myAnswer']=find($g['answers'],fn($a)=>$a['person']===$me['id'])['text']??'';
+ if(($me['role']??'')==='player'){
+  $own=find($g['answers'],fn($a)=>$a['person']===$me['id']);
+  $v['myAnswer']=$own['text']??'';
+  if($g['phase']==='vote')$v['myAnswerId']=$own['id']??null;
+ }
+ if($g['phase']==='vote')$v['eligibleVoters']=count(sayEligibleVoters($g));
+ $v['canVote']=$g['phase']==='vote'&&!$host&&$me!==null&&has(['player','audience'],$me['role'])&&!$v['voted']&&find($vis,fn($a)=>$a['person']!==$me['id'])!==null;
  if(has(['vote','results','finished'],$g['phase']))foreach($vis as $a){$x=['id'=>$a['id'],'text'=>$a['text']];if(has(['results','finished'],$g['phase'])){$n=count(values($g['votes'],fn($vote)=>$vote['answer']===$a['id']));$x+=['name'=>find($g['people'],fn($p)=>$p['id']===$a['person'])['name'],'votes'=>$n,'points'=>$n*100];}$v['answers'][]=$x;}
  if($host){$v['hostCode']=$g['hostCode'];$v['hostReview']=array_map(fn($a)=>['id'=>$a['id'],'text'=>$a['text'],'name'=>find($g['people'],fn($p)=>$p['id']===$a['person'])['name'],'hidden'=>$a['hidden']],$g['answers']);}return $v;
 }
@@ -13,8 +28,8 @@ function sayReady(array &$g,int $now):void{$g['phase']='ready';$g['deadline']=$n
 function sayScore(array &$g):void{foreach(sayVisible($g)as $a){$i=idx($g['people'],fn($p)=>$p['id']===$a['person']);$g['people'][$i]['score']+=count(values($g['votes'],fn($v)=>$v['answer']===$a['id']))*100;}$g['phase']='results';}
 function sayNext(array &$g,int $now):void{if($g['round']+1>=$g['rounds']||$g['cursor']+1>=count($g['deck'])){$g['phase']='finished';$g['deadline']=0;}else{$g['round']++;$g['cursor']++;sayReset($g);$g['phase']='write';$g['deadline']=$g['automatic']?$now+60000:0;}}
 function sayTick(array &$g):void{
- $now=ms();if($g['phase']==='ready'&&$now>=$g['deadline']){$g['phase']='vote';$g['deadline']=$now+60000;return;}
- if($g['phase']==='vote'&&$g['deadline']>0&&$now>=$g['deadline']){sayScore($g);$g['deadline']=$g['automatic']?$now+10000:0;return;}
+ $now=ms();if($g['phase']==='ready'&&$now>=$g['deadline']){$g['phase']='vote';$g['deadline']=$now+60000;}
+ if($g['phase']==='vote'&&(($g['deadline']>0&&$now>=$g['deadline'])||($g['automatic']&&sayEveryoneVoted($g)))){sayScore($g);$g['deadline']=$g['automatic']?$now+10000:0;return;}
  if(!$g['automatic']||$g['phase']==='finished')return;$players=count(values($g['people'],fn($p)=>$p['role']==='player'));
  if($g['phase']==='lobby'&&$players>=$g['capacity']){sayReset($g);$g['phase']='write';$g['deadline']=$now+60000;return;}
  if($g['phase']==='write'&&(count($g['answers'])+count($g['passed'])>=$players||$now>=$g['deadline'])){if(sayVisible($g))sayReady($g,$now);else sayNext($g,$now);return;}
@@ -36,7 +51,7 @@ function say(array &$rows,string $method,string $c,string $action,?string $token
  if($g['phase']!=='write')fail('Submissions are closed.');if($turn!==$g['turn'])fail('The prompt changed. Wait for the new question.',409);if(find($g['answers'],fn($a)=>$a['person']===$p['id'])||has($g['passed'],$p['id']))fail('Your response is already saved.');
  if($action==='pass')$g['passed'][]=$p['id'];else{$t=strvalmax($b['text']??null,180);if($t==='')fail('Write a response, or sit this round out.');$g['answers'][]=['id'=>uuid(),'person'=>$p['id'],'text'=>$t,'hidden'=>false];usort($g['answers'],fn($a,$b)=>strcmp($a['id'],$b['id']));}
  }elseif($action==='vote'){
- if(($p['role']??null)!=='audience')fail('Audience members cast the votes. Main players write the responses.',403);if($g['phase']!=='vote')fail('Voting is not open.');if($turn!==$g['turn'])fail('The voting round changed.',409);if(find($g['votes'],fn($v)=>$v['person']===$p['id']))fail('You already voted this round.');if(!find(sayVisible($g),fn($a)=>$a['id']===($b['answer']??null)))fail('Choose one of the displayed responses.');$g['votes'][]=['person'=>$p['id'],'answer'=>$b['answer']];
+ if(!has(['player','audience'],$p['role']??null))fail('Join as a player or audience member to vote.',403);if($g['phase']!=='vote')fail('Voting is not open.');if($turn!==$g['turn'])fail('The voting round changed.',409);if(find($g['votes'],fn($v)=>$v['person']===$p['id']))fail('You already voted this round.');$answer=find(sayVisible($g),fn($a)=>$a['id']===($b['answer']??null));if(!$answer)fail('Choose one of the displayed responses.');if($answer['person']===$p['id'])fail('You cannot vote for your own response.',403);$g['votes'][]=['person'=>$p['id'],'answer'=>$answer['id']];
  }else{
  if(!ishost($g,$token))fail('Only the host can do that.',403);if($action==='close'){unset($rows[$c]);return jsonResult(['closed'=>true]);}if($turn!==$g['turn'])fail('Another host advanced the game. Your controls have been refreshed.',409);
  switch($action){
@@ -51,3 +66,4 @@ function say(array &$rows,string $method,string $c,string $action,?string $token
  }}
  sayTick($g);$rows[$c]=$g;return jsonResult(($action==='join'?['token'=>$out]:[])+sayView($g,$out,$packs));
 }
+

@@ -266,7 +266,7 @@ landing.innerHTML = `
                     What would <em class="italic">you</em> say?
                   </p>
                   <div class="mt-2 flex items-center justify-center gap-2">
-                    <span class="px-2.5 py-0.5 rounded-none bg-light-surface-container-lowest/15 font-label text-label-sm">Audience voting</span>
+                    <span class="px-2.5 py-0.5 rounded-none bg-light-surface-container-lowest/15 font-label text-label-sm">Group voting</span>
                     <span class="px-2.5 py-0.5 rounded-md bg-marigold text-on-marigold font-mono text-mono-md">+100</span>
                   </div>
                 </div>
@@ -282,7 +282,7 @@ landing.innerHTML = `
                 </div>
 
                 <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
-                  A Bible-inspired what-if, your best reply, and an audience ready to vote. Clever, lighthearted, and always a little unexpected.
+                  A Bible-inspired what-if, your best reply, and everyone ready to vote. Clever, lighthearted, and always a little unexpected.
                 </p>
 
                 <div class="rounded-md bg-light-surface-container-low p-3 flex items-start gap-gutter-sm">
