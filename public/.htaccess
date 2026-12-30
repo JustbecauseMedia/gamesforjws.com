@@ -3,7 +3,9 @@ Options -Indexes
 RewriteEngine On
 RewriteRule ^api/index\.php$ - [L]
 RewriteRule ^api(?:/.*)?$ api/index.php [L,QSA,E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^(?:jeopardy/(?:automatic|buzzer|tv|host)|get-to-know/(?:join|tv)|what-would-you-say/(?:join|tv|host)|screen)(?:/[A-Za-z0-9-]+)?/?$ index.html [L]
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "same-origin"
 </IfModule>
+

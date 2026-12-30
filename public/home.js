@@ -1,7 +1,7 @@
 // Keep the landing page's design tokens and resets out of the game screens.
 const landing = document.createElement('template')
 landing.innerHTML = `
-<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="/home.css">
 <div class="min-h-screen flex flex-col bg-light-surface text-light-on-surface font-body antialiased">
 
     <!-- Top Navigation -->
@@ -432,3 +432,4 @@ function renderLanding() {
       }, 1600);
     }
 }
+

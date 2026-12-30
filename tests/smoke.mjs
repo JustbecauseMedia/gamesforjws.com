@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
+import './routes.mjs';
 const base=(process.argv[2]||'http://127.0.0.1:8080').replace(/\/$/,'');
 async function call(path,body,token,status=200){
  const response=await fetch(base+'/api/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',Origin:base,...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
  const raw=await response.text();assert.equal(response.status,status,path+': '+raw.slice(0,1000));return JSON.parse(raw);
 }
 const home=await fetch(base+'/');assert.equal(home.status,200);assert.match(await home.text(),/Gather · A little play/);
+const directRoutes=['/jeopardy/automatic','/jeopardy/automatic/ABC234','/jeopardy/buzzer/ABC234','/jeopardy/tv/ABC234','/jeopardy/host','/get-to-know/join/ABC234','/get-to-know/tv/ABC234','/what-would-you-say/join/ABC234','/what-would-you-say/tv/ABC234','/what-would-you-say/host','/screen/12345678-1234-1234-1234-123456789abc'];
+for(const path of directRoutes){
+ const page=await fetch(base+path);assert.equal(page.status,200,path);
+ const html=await page.text();assert.match(html,/src="\/routes\.js/);assert.match(html,/href="\/style\.css/);
+}
+assert.equal((await fetch(base+'/routes.js')).status,200);
 const packs=await call('say/packs');assert.equal(packs.mixed.prompts.length,100);
 const room=await call('rooms',{level:'congregation'},null,201);let rp='rooms/'+room.code;
 await call(rp,undefined,null,401);const player=await call(rp+'/join',{name:'Test player'});

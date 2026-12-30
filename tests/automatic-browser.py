@@ -13,11 +13,13 @@ with sync_playwright() as pw:
  h.get_by_text('Automatic Host',exact=True).click()
  h.get_by_text('Board 1',exact=True).click()
  h.wait_for_selector('#autoQR svg')
+ assert '/jeopardy/automatic/' in h.url and '?' not in h.url
  h.click('.tv-setup-button')
  h.click('#connect-tv')
  h.wait_for_selector('.tv-link')
  tv=page(1440)
  tv.goto(h.locator('.tv-link').get_attribute('href'))
+ assert '/screen/' in tv.url and '?' not in tv.url
  tv.wait_for_selector('.auto-tv')
  assert tv.locator('.auto-tv .tile').count()==25
  assert tv.locator('.auto-tv .tile').first.inner_text()=='100'

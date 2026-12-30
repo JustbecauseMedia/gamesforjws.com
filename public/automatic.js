@@ -1,5 +1,5 @@
 (async () => {
-  const code = new URLSearchParams(location.search).get('automatic')
+  const code = gameRouteParams().get('automatic')
   if (!code) return
   stopPoll()
   buzzStopPolling()
@@ -33,7 +33,7 @@
     const last = sessionStorage.autoLast
     root.innerHTML = '<span class="pill">AUTOMATIC HOST</span><h1 class="game-title">Choose a board</h1><div class="auto-buttons">' +
       Array.from({length:10}, (_,i)=>button('Board '+(i+1)+(i===9?' · Dec 28 – Jan 3':''),'create','data-board="'+i+'"')).join('')+
-      '</div>'+(last && /^[A-Z2-9]{6}$/.test(last)?'<a href="?automatic='+last+'">Resume '+last+'</a>':'')
+      '</div>'+(last && /^[A-Z2-9]{6}$/.test(last)?'<a href="/jeopardy/automatic/'+last+'">Resume '+last+'</a>':'')
     root.onclick = async event => {
       const b = event.target.closest('button')
       if (!b) return
@@ -42,7 +42,7 @@
         const game = await request('',{board:+b.dataset.board})
         sessionStorage['gather-auto-'+game.code] = game.token
         sessionStorage.autoLast = game.code
-        location.replace('?automatic='+game.code)
+        location.replace(gamePath('automatic',game.code))
       } catch (err) { error(err.message); b.disabled=false }
     }
     return
@@ -161,7 +161,7 @@
       root.querySelector('input').value=draft
       if (focus) root.querySelector('input').focus()
     }
-    if (host && phase==='lobby') buzzQR('#autoQR',location.href)
+    if (host && phase==='lobby') buzzQR('#autoQR',location.origin+gamePath('automatic',code))
     if (!host) return
     voiceOptions()
     // Only mirror public game information. The TV has its own read-only session.
